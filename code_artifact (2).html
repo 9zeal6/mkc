@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>Москва без билетов: четыре эпохи за один день</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#f7f3ee;
+  --bg-2:#efe9e1;
+  --card:#ffffff;
+  --card-2:#fbf8f4;
+  --text:#1c1917;
+  --text-muted:#6b625a;
+  --text-soft:#44403c;
+  --red:#b22222;
+  --red-accent:#dc143c;
+  --red-dark:#7c1717;
+  --red-soft:rgba(178,34,34,.08);
+  --border:rgba(28,25,23,.10);
+  --border-strong:rgba(28,25,23,.18);
+  --shadow:0 16px 48px rgba(28,25,23,.10);
+  --radius:24px;
+  --era:#b22222;
+  --era-glow:rgba(178,34,34,.10);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Manrope',system-ui,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+#map{position:fixed;inset:0;z-index:0;background:#e8e2d9;transition:filter .8s ease;will-change:transform}
+#map .leaflet-tile{filter:brightness(.92) saturate(.7) contrast(.95) sepia(.12)}
+#map::after{content:"";position:absolute;inset:0;z-index:400;pointer-events:none;background:radial-gradient(circle at 50% 40%,rgba(0,0,0,0) 0%,rgba(28,25,23,.10) 60%,rgba(28,25,23,.28) 100%)}
+.leaflet-control-attribution{display:none!important}
+.leaflet-control-zoom{display:none}
+
+#particles{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.18}
+
+.marker-wrap{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.marker-pulse{position:absolute;width:40px;height:40px;border-radius:50%;background:rgba(178,34,34,.22);animation:pulseRing 2.6s ease-out infinite}
+.marker-badge{position:relative;width:26px;height:26px;border-radius:50%;background:var(--red);border:2px solid #fff;color:#fff;font-family:'Manrope',sans-serif;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(28,25,23,.25);transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .3s,color .3s}
+.marker-wrap.is-active .marker-badge{transform:scale(1.3);background:#fff;color:var(--red-dark);border-color:var(--red-accent);box-shadow:0 0 0 6px rgba(178,34,34,.15),0 6px 20px rgba(28,25,23,.3)}
+.marker-wrap.is-active .marker-pulse{animation-duration:1.2s;background:rgba(178,34,34,.35)}
+@keyframes pulseRing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.3);opacity:0}}
+
+.route-animated{stroke-dasharray:8 12;animation:dashFlow 22s linear infinite}
+@keyframes dashFlow{from{stroke-dashoffset:400}to{stroke-dashoffset:0}}
+
+.leaflet-tooltip.custom-tooltip{background:rgba(255,255,255,.98);color:#1c1917;border:1px solid rgba(178,34,34,.35);border-radius:10px;padding:6px 12px;font-family:'Manrope',sans-serif;font-size:11px;font-weight:700;box-shadow:0 8px 24px rgba(28,25,23,.15)}
+.leaflet-tooltip.custom-tooltip::before{border-top-color:rgba(178,34,34,.35)}
+
+.progress-bar{position:fixed;top:0;left:0;height:3px;width:0%;z-index:70;background:linear-gradient(90deg,#7c1717,#b22222,#dc143c);box-shadow:0 0 10px rgba(220,20,60,.25);transition:width .15s linear}
+
+.top-hud{position:fixed;top:0;left:0;right:0;z-index:60;padding:14px 4vw;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none;flex-wrap:wrap}
+.logo{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text);text-decoration:none;box-shadow:0 6px 20px rgba(28,25,23,.08)}
+.logo span{color:var(--red-accent)}
+.hud-right{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.hud-center{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.96);border:1px solid var(--border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:9px 15px;border-radius:999px;font-size:11px;text-transform:uppercase;box-shadow:0 6px 20px rgba(28,25,23,.08);flex-wrap:wrap;justify-content:center;max-width:100%}
+.hud-center>*{flex-shrink:0}
+.hud-counter{color:var(--red-accent);font-weight:800;white-space:nowrap;font-size:10px}
+.hud-sep{width:1px;height:12px;background:rgba(28,25,23,.14);flex-shrink:0}
+.hud-next{color:var(--text-soft);font-weight:600;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-toggle-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;background:#1c1917;border:1px solid rgba(255,255,255,.16);color:#fff;font-family:'Manrope',sans-serif;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 16px rgba(28,25,23,.25);transition:transform .2s,box-shadow .2s,background .2s}
+.route-toggle-btn:hover{transform:translateY(-2px);background:#7c1717;box-shadow:0 10px 24px rgba(28,25,23,.35)}
+
+.route-drawer{position:fixed;top:68px;right:4vw;z-index:65;width:min(340px,90vw);padding:20px;border-radius:20px;background:rgba(255,255,255,.97);border:1px solid var(--border-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 24px 60px rgba(28,25,23,.18);opacity:0;transform:translateY(-12px) scale(.98);pointer-events:none;transition:opacity .25s,transform .25s cubic-bezier(.34,1.56,.64,1)}
+.route-drawer.is-open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.route-drawer h3{margin:0 0 12px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--red-accent)}
+.drawer-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.drawer-stat{padding:9px 11px;border-radius:12px;background:rgba(28,25,23,.03);border:1px solid var(--border);font-size:11px;color:var(--text-soft)}
+.drawer-stat strong{display:block;color:var(--text);font-size:13px;margin-bottom:2px}
+.drawer-list{display:flex;flex-direction:column;gap:4px}
+.drawer-item{width:100%;text-align:left;padding:9px 11px;border-radius:12px;border:0;background:transparent;font-family:'Manrope',sans-serif;font-size:12px;font-weight:600;color:var(--text-soft);cursor:pointer;display:flex;align-items:center;gap:9px;transition:background .2s,color .2s}
+.drawer-item:hover,.drawer-item.is-active{background:rgba(178,34,34,.08);color:var(--text);font-weight:800}
+.drawer-num{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+
+.side-nav{position:fixed;left:18px;top:50%;transform:translateY(-50%);z-index:45;display:flex;flex-direction:column;gap:8px;padding:9px 5px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 26px rgba(28,25,23,.08)}
+.side-dot{position:relative;width:28px;height:28px;border:0;padding:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.side-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(28,25,23,.18);border:1.5px solid rgba(28,25,23,.28);transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+.side-dot:hover::before,.side-dot.is-active::before{width:13px;height:13px;background:var(--red-accent);border-color:#fff;box-shadow:0 0 0 4px rgba(178,34,34,.15)}
+.side-dot-label{position:absolute;left:40px;white-space:nowrap;padding:7px 13px;border-radius:11px;background:rgba(255,255,255,.98);border:1px solid var(--border-strong);color:var(--text);font-size:11px;font-weight:700;opacity:0;pointer-events:none;transform:translateX(-8px);transition:all .22s;box-shadow:0 8px 24px rgba(28,25,23,.12)}
+.side-dot:hover .side-dot-label{opacity:1;transform:translateX(0)}
+
+.bottom-nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:55;display:inline-flex;align-items:center;gap:10px;padding:9px 11px;border-radius:999px;background:rgba(255,255,255,.95);border:1px solid var(--border-strong);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 16px 40px rgba(28,25,23,.15);max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center}
+.bnav-btn{min-height:42px;padding:0 20px;border-radius:999px;border:0;font-family:'Manrope',sans-serif;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .25s;white-space:nowrap}
+.bnav-prev{background:rgba(28,25,23,.06);color:var(--text)}
+.bnav-prev:hover:not(:disabled){background:rgba(28,25,23,.12)}
+.bnav-next{background:var(--red);color:#fff;box-shadow:0 6px 18px rgba(28,25,23,.15)}
+.bnav-next:hover:not(:disabled){transform:translateY(-2px);background:var(--red-dark)}
+.bnav-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.bnav-indicator{padding:0 10px;font-size:12px;font-weight:800;color:var(--red-accent);white-space:nowrap;min-width:72px;text-align:center}
+
+#map-status{position:fixed;left:18px;bottom:18px;z-index:40;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--border);font-size:10px;font-weight:700;color:var(--text-soft);box-shadow:0 6px 18px rgba(28,25,23,.08)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--red-accent);animation:statusBlink 1.5s infinite}
+.status-dot.is-ready{background:#6f9f6b;animation:none;box-shadow:0 0 8px #6f9f6b}
+.status-dot.is-error{background:#b22222;animation:none}
+@keyframes statusBlink{0%,100%{opacity:.35}50%{opacity:1}}
+
+.scroll-story{position:relative;z-index:10}
+.scene{min-height:100svh;min-height:100dvh;position:relative;display:flex;align-items:center;padding:86px 5vw 100px 78px;pointer-events:none;perspective:1200px}
+.scene>*{pointer-events:auto}
+
+.scene.cover{justify-content:center;text-align:center;padding-left:5vw}
+.cover-panel{position:relative;max-width:940px;width:100%;padding:48px 44px;border-radius:32px;background:rgba(255,255,255,.92);border:1px solid var(--border);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 40px 90px rgba(28,25,23,.15),inset 0 1px 0 rgba(255,255,255,.8);color:var(--text);overflow:hidden}
+.cover-panel::before{content:none}
+.audience-badge{display:inline-block;padding:9px 20px;border-radius:999px;background:rgba(178,34,34,.1);border:1px solid rgba(220,20,60,.3);color:var(--red-dark);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:20px}
+h1,h2{font-family:'Playfair Display',Georgia,serif;font-weight:700;line-height:1.06;margin:0;color:var(--text)}
+.cover h1{font-size:clamp(36px,6vw,74px)}
+.cover h1 em{font-style:italic;color:var(--red-accent)}
+.cover-sub{font-size:clamp(14px,1.5vw,18px);line-height:1.7;color:var(--text-soft);max-width:680px;margin:18px auto 0}
+.author-box{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin:24px auto 0;padding:12px 22px;border-radius:14px;background:rgba(28,25,23,.03);border:1px solid var(--border);font-size:13px;color:var(--text)}
+.author-box strong{color:var(--text);font-weight:800}
+.author-sep{width:4px;height:4px;border-radius:50%;background:var(--red-accent)}
+.cover-metrics{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin:24px 0 30px}
+.metric-pill{padding:9px 16px;border-radius:999px;background:rgba(28,25,23,.03);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--text-soft)}
+.metric-pill strong{color:var(--red-accent);font-weight:800}
+.btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:15px 36px;border-radius:999px;border:0;background:var(--red);color:#fff;font-family:'Manrope',sans-serif;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 14px 32px rgba(28,25,23,.18);transition:transform .25s,box-shadow .25s,background .25s}
+.btn-primary:hover{transform:translateY(-3px) scale(1.02);background:var(--red-dark);box-shadow:0 20px 44px rgba(28,25,23,.22)}
+.seal{position:absolute;right:28px;bottom:28px;width:92px;height:92px;border:2px solid rgba(220,20,60,.5);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:var(--red-accent);text-align:center;line-height:1.25;transform:rotate(-14deg);opacity:.7;pointer-events:none}
+
+.scene.overview{align-items:flex-end;justify-content:flex-start;padding-bottom:104px}
+.overview-card{max-width:560px;padding:30px 32px;border-radius:var(--radius);background:rgba(255,255,255,.94);border:1px solid var(--border);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:var(--shadow);opacity:0;transform:translateY(26px) rotateX(8deg);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1);color:var(--text)}
+.overview.is-visible .overview-card{opacity:1;transform:translateY(0) rotateX(0)}
+.kicker{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--red-accent);margin-bottom:9px}
+.overview-card h2{font-size:clamp(28px,3.8vw,42px);margin-bottom:12px}
+.overview-card p{font-size:14px;line-height:1.7;color:var(--text-soft);margin:0 0 18px}
+.overview-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.ov-step{padding:12px;border-radius:13px;background:rgba(28,25,23,.03);border:1px solid var(--border);font-size:11px;line-height:1.45;color:var(--text-soft)}
+.ov-step strong{display:block;color:var(--red-accent);font-size:12px;margin-bottom:4px}
+
+.scene.location{min-height:115svh;justify-content:flex-end;align-items:center}
+.place-card{position:relative;overflow:hidden;width:min(640px,54vw);max-height:calc(100svh - 160px);overflow-y:auto;padding:28px 30px;border-radius:var(--radius);background:rgba(255,255,255,.96);border:1px solid var(--border);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:var(--shadow),0 0 40px var(--era-glow);opacity:0;filter:blur(10px);transform:translateY(34px) rotateX(10deg) scale(.96);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1),filter .7s ease;visibility:hidden;color:var(--text);scrollbar-width:thin;scrollbar-color:var(--red) transparent}
+.place-card::-webkit-scrollbar{width:6px}
+.place-card::-webkit-scrollbar-thumb{background:var(--red);border-radius:3px}
+.location.revealed .place-card{opacity:1;filter:blur(0);transform:translateY(0) rotateX(0) scale(1);visibility:visible}
+.scene.location.revealed .place-card{position:fixed;right:5vw;top:50%;transform:translateY(-50%) rotateX(0) scale(1);z-index:30}
+.place-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--era),transparent);z-index:2}
+.place-card::after{content:"";position:absolute;top:-60%;left:-60%;width:120%;height:120%;background:radial-gradient(circle at 30% 20%,rgba(28,25,23,.03),transparent 55%);pointer-events:none;z-index:1}
+.era-xvi{--era:#e06848;--era-glow:rgba(224,104,72,.10)}
+.era-xix{--era:#b22222;--era-glow:rgba(178,34,34,.10)}
+.era-xx{--era:#dc143c;--era-glow:rgba(220,20,60,.10)}
+.era-xxi{--era:#ffcccb;--era-glow:rgba(255,204,203,.08)}
+
+.card-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.card-tag{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--era)}
+.era-chip{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:5px 13px;border-radius:999px;background:rgba(28,25,23,.04);border:1px solid var(--border);color:var(--text-soft);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.era-chip i{width:6px;height:6px;border-radius:50%;background:var(--era);display:inline-block}
+.card-word{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:999px;background:rgba(28,25,23,.04);border:1px solid var(--border);color:var(--text);font-size:11px;font-weight:800;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.card-word em{font-style:normal;font-weight:600;color:var(--text-muted);opacity:.9}
+.card-word:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(28,25,23,.1)}
+.card-word.is-open{background:var(--red);border-color:var(--red);color:#fff}
+.card-word.is-open em{color:#fff}
+.place-card h2{font-size:clamp(28px,3vw,38px);margin-bottom:10px}
+.metro-row{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px}
+.metro-icon{width:19px;height:19px;border-radius:50%;background:var(--red);color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.address-row{display:flex;align-items:flex-start;gap:6px;font-size:11px;font-weight:600;color:var(--text-soft);margin-bottom:14px;line-height:1.45}
+.address-icon{flex-shrink:0;width:19px;height:19px;border-radius:50%;background:rgba(28,25,23,.08);color:var(--text);font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+
+.photo-frame{position:relative;width:100%;height:235px;border-radius:16px;overflow:hidden;margin-bottom:16px;background:#e8e2d9;border:3px solid #fff;box-shadow:0 12px 30px rgba(28,25,23,.12);transform:rotate(-.5deg);transition:transform .45s cubic-bezier(.34,1.56,.64,1),box-shadow .45s;cursor:zoom-in}
+.photo-frame:hover{transform:rotate(0) scale(1.02);box-shadow:0 18px 40px rgba(28,25,23,.18),0 0 0 2px var(--era)}
+.photo-frame img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.1);transition:transform 1.4s cubic-bezier(.22,1,.36,1);filter:saturate(.95) contrast(1.02)}
+.location.revealed .photo-frame img{transform:scale(1)}
+.photo-frame:hover img{transform:scale(1.06)}
+.photo-caption{position:absolute;left:11px;bottom:11px;max-width:calc(100% - 22px);padding:5px 11px;border-radius:9px;background:rgba(255,255,255,.92);color:var(--text);font-size:10px;font-weight:700;backdrop-filter:blur(6px)}
+.photo-zoom-hint{position:absolute;top:11px;right:11px;padding:5px 10px;border-radius:999px;background:rgba(28,25,23,.65);color:#fff;font-size:10px;font-weight:700}
+.photo-mode-btn{position:absolute;top:11px;left:11px;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(28,25,23,.65);color:#fff;font-family:'Manrope',sans-serif;font-size:10px;font-weight:800;cursor:pointer;transition:background .2s}
+.photo-mode-btn:hover{background:var(--red)}
+
+.card-history{font-size:13.5px;line-height:1.65;color:var(--text-soft);margin:0 0 14px}
+.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.info-box{padding:12px 14px;border-radius:13px;background:rgba(28,25,23,.025);border:1px solid var(--border)}
+.info-box.full{grid-column:1/-1}
+.info-title{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--era);margin-bottom:6px}
+.info-box p{margin:0;font-size:12px;line-height:1.55;color:var(--text-soft)}
+.facts-list{margin:0;padding-left:17px;font-size:12px;line-height:1.55;color:var(--text-soft)}
+.facts-list li+li{margin-top:4px}
+.tip-box{padding:12px 15px;border-radius:13px;background:rgba(178,34,34,.06);border-left:3px solid var(--red);font-size:12px;line-height:1.55;color:var(--text-soft)}
+.tip-box strong{color:var(--text)}
+
+.scene.finish{justify-content:center;padding-left:5vw}
+.finish-card{max-width:860px;width:100%;padding:44px 40px;border-radius:30px;background:rgba(255,255,255,.94);border:1px solid var(--border);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:var(--shadow);text-align:center;color:var(--text)}
+.finish-card h2{font-size:clamp(32px,5vw,56px);margin-bottom:14px;color:var(--text)}
+.finish-card h2 span{color:var(--red-accent);font-style:italic}
+.finish-card p{font-size:14px;line-height:1.75;color:var(--text-soft);max-width:640px;margin:0 auto 24px}
+.words-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 auto 26px;max-width:740px}
+.word-chip{padding:11px 13px;border-radius:13px;background:rgba(28,25,23,.03);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:800;animation:floatWord 4s ease-in-out infinite}
+.word-chip:nth-child(odd){animation-delay:.6s}
+.word-chip span{display:block;font-size:10px;font-weight:600;color:var(--text-muted);margin-top:3px}
+@keyframes floatWord{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+.finish-author{margin-top:22px;padding-top:18px;border-top:1px solid var(--border);font-size:12px;font-weight:700;color:var(--text-muted)}
+
+.lightbox{position:fixed;inset:0;z-index:120;background:rgba(247,243,238,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s}
+.lightbox.is-open{opacity:1;pointer-events:auto}
+.lightbox img{max-width:92vw;max-height:78vh;border-radius:18px;border:2px solid rgba(28,25,23,.1);box-shadow:0 30px 80px rgba(28,25,23,.3);object-fit:contain;transform:scale(.96);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.lightbox.is-open img{transform:scale(1)}
+.lightbox-caption{margin-top:14px;color:var(--text);font-size:13px;font-weight:600;text-align:center}
+.lightbox-close{position:absolute;top:18px;right:20px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:var(--red-dark);font-size:24px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(28,25,23,.15);transition:transform .2s}
+.lightbox-close:hover{transform:scale(1.1) rotate(90deg)}
+
+body.era-theme-xvi{--red-accent:#e06848;--red:#b3472d;--red-dark:#7a301e}
+body.era-theme-xix{--red-accent:#dc143c;--red:#b22222;--red-dark:#7c1717}
+body.era-theme-xx{--red-accent:#ff6347;--red:#c23b2a;--red-dark:#82261a}
+body.era-theme-xxi{--red-accent:#ffcccb;--red:#b22222;--red-dark:#7c1717}
+
+body[class*="era-theme-"] .btn-primary,
+body[class*="era-theme-"] .bnav-next,
+body[class*="era-theme-"] .marker-badge,
+body[class*="era-theme-"] .route-toggle-btn:hover,
+body[class*="era-theme-"] .photo-mode-btn:hover { background: var(--red-accent) !important; }
+body[class*="era-theme-"] .progress-bar { background: linear-gradient(90deg, var(--red-accent), var(--red-dark)) !important; }
+body[class*="era-theme-"] .marker-wrap.is-active .marker-badge { background: #fff !important; color: var(--red-dark) !important; border-color: var(--red-accent) !important; }
+
+.confetti-piece{position:fixed;width:8px;height:8px;z-index:200;pointer-events:none;border-radius:2px;animation:confettiFall 2.5s linear forwards}
+@keyframes confettiFall{0%{transform:translateY(-20vh) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+.marker-wrap.is-active::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid rgba(220,20,60,.35);border-top-color:transparent;animation:spinRing 3s linear infinite}
+@keyframes spinRing{to{transform:rotate(360deg)}}
+
+@media(max-width:1024px){.place-card{width:min(600px,68vw)}.hud-next{max-width:140px}}
+@media(max-width:900px){.hud-next{display:none}}
+@media(max-width:768px){
+  .top-hud{padding:10px 12px}
+  .logo{padding:6px 10px;font-size:10px}
+  .hud-center{padding:6px 10px;font-size:10px}
+  .hud-sep,.hud-next{display:none}
+  .route-toggle-btn{padding:7px 12px;font-size:10px}
+  .scene{min-height:100svh;min-height:100dvh;padding:64px 10px 86px;align-items:flex-end}
+  .scene.cover,.scene.finish{align-items:center;padding:70px 12px 88px}
+  .scene.overview{align-items:flex-end;padding-bottom:88px}
+  .scene.location{min-height:108svh;justify-content:center;align-items:flex-end;padding:62px 10px 86px}
+  .place-card{width:100%;max-height:72vh;overflow-y:auto;padding:18px;border-radius:22px}
+  .scene.location.revealed .place-card{position:fixed;right:10px;left:10px;top:50%;transform:translateY(-50%) rotateX(0) scale(1);width:auto}
+  .photo-frame{height:180px}
+  .card-grid{grid-template-columns:1fr}
+  .overview-card{width:100%;padding:22px 18px}
+  .overview-steps{grid-template-columns:1fr}
+  .cover-panel,.finish-card{padding:26px 18px;border-radius:24px}
+  .author-box{flex-direction:column;gap:4px;font-size:12px}
+  .author-sep{display:none}
+  .btn-primary{width:100%}
+  .side-nav{display:none}
+  #map-status{display:none}
+  .bottom-nav{width:calc(100% - 24px);justify-content:space-between;bottom:12px}
+  .bnav-btn{padding:0 14px;font-size:12px}
+  .seal{display:none}
+}
+@media(max-width:600px){
+  .bottom-nav{gap:6px;padding:7px 9px}
+  .bnav-btn{padding:0 12px;font-size:11px;min-height:38px}
+  .bnav-indicator{min-width:56px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Спутниковая карта центра Москвы"></div>
+<canvas id="particles"></canvas>
+<div class="progress-bar" id="progressBar"></div>
+
+<header class="top-hud">
+  <a href="#intro" class="logo">MOSCOW <span>·</span> WALK</a>
+  <div class="hud-right">
+    <div class="hud-center">
+      <span class="hud-counter" id="hudCounter">СТАРТ</span>
+      <span class="hud-sep"></span>
+      <span class="hud-next" id="hudNext">Далее: Обзор карты</span>
+      <span class="hud-sep"></span>
+      <span class="hud-counter" id="questCounter">Слова: 0/7</span>
+      <span class="hud-sep"></span>
+      <span class="hud-counter" id="walkTimer">00:00</span>
+      <span class="hud-sep"></span>
+      <span class="hud-counter" id="hudEra">ВСЕ ЭПОХИ</span>
+    </div>
+    <button class="route-toggle-btn" id="fsBtn" type="button" title="Полный экран">⛶</button>
+    <button class="route-toggle-btn" id="eraBtn" type="button">Эпоха</button>
+    <button class="route-toggle-btn" id="routeToggleBtn" type="button">Маршрут</button>
+  </div>
+</header>
+
+<aside class="route-drawer" id="routeDrawer" aria-label="Список остановок маршрута">
+  <h3>О маршруте</h3>
+  <div class="drawer-stats">
+    <div class="drawer-stat"><strong>~3 часа</strong>пешком</div>
+    <div class="drawer-stat"><strong>~3 км</strong>дистанция</div>
+    <div class="drawer-stat"><strong>7 точек</strong>от XVI до XXI в.</div>
+    <div class="drawer-stat"><strong>800–1200 ₽</strong>еда и кофе</div>
+  </div>
+  <div class="drawer-list" id="drawerList"></div>
+</aside>
+
+<nav class="side-nav" id="sideNav" aria-label="Точки маршрута"></nav>
+
+<div id="map-status">
+  <span class="status-dot" id="statusDot"></span>
+  <span id="statusText">Загрузка карты…</span>
+</div>
+
+<nav class="bottom-nav" aria-label="Переключение остановок">
+  <button class="bnav-btn bnav-prev" id="prevBtn" type="button" disabled>← Назад</button>
+  <span class="bnav-indicator" id="bnavIndicator">СТАРТ</span>
+  <button class="bnav-btn bnav-next" id="nextBtn" type="button">Далее →</button>
+</nav>
+
+<main class="scroll-story">
+  <section class="scene cover" id="intro" data-kind="cover" data-next="Обзор карты">
+    <div class="cover-panel">
+      <div class="audience-badge">Для иностранных студентов, впервые приехавших в Москву (18–25 лет)</div>
+      <h1>Москва <em>без билетов:</em><br>четыре эпохи за один день</h1>
+      <p class="cover-sub">Интерактивное путешествие по реальной спутниковой карте центра Москвы: камера перелетает между 7 знаковыми местами, открывая историю, реальные фотографии, локальные традиции и полезные слова на каждый день.</p>
+      <div class="author-box">
+        <span><strong>Пунтусов Дмитрий</strong></span>
+        <span class="author-sep"></span>
+        <span>Группа: <strong>25ГМУ-СКР11.2</strong></span>
+        <span class="author-sep"></span>
+        <span>Предмет: <strong>Москва — культурный центр России</strong></span>
+      </div>
+      <div class="cover-metrics">
+        <span class="metric-pill"><strong>7</strong> локаций</span>
+        <span class="metric-pill"><strong>~3 часа</strong> пешком</span>
+        <span class="metric-pill"><strong>~3 км</strong></span>
+        <span class="metric-pill"><strong>800–1200 ₽</strong> на еду/кофе</span>
+      </div>
+      <button class="btn-primary" id="startBtn" type="button">Начать путешествие →</button>
+      <div class="seal">МОСКВА<br>• 2026 •<br>WALK</div>
+    </div>
+  </section>
+
+  <section class="scene overview" id="overview" data-kind="overview" data-next="01 · Александровский сад">
+    <div class="overview-card">
+      <div class="kicker">Маршрут на спутниковой карте</div>
+      <h2>Центр Москвы с высоты</h2>
+      <p>Листайте вниз или используйте кнопки <strong>«← Назад / Далее →»</strong> внизу экрана. Перед каждой остановкой камера отдаляется на общий план, а затем приближается к реальным координатам объекта.</p>
+      <div class="overview-steps">
+        <div class="ov-step"><strong>1. Отдаление</strong>Панорама всего центра столицы.</div>
+        <div class="ov-step"><strong>2. Приближение</strong>Полёт к точной точке на карте.</div>
+        <div class="ov-step"><strong>3. Карточка</strong>Фото, факты, метро и слово дня.</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="stopsContainer"></div>
+
+  <section class="scene finish" id="finish" data-kind="finish" data-next="Маршрут завершён">
+    <div class="finish-card">
+      <div class="kicker">Финиш · 7 из 7 остановок пройдено</div>
+      <h2>Четыре эпохи.<br><span>Одна Москва.</span></h2>
+      <p>Всего за одну прогулку без обязательных билетов иностранные студенты знакомятся с исторической, культурной и современной Москвой — от палат XVI века и Кремлёвской стены до стеклянных сводов ГУМа и Парящего моста в Зарядье.</p>
+      <div class="info-title" style="margin-bottom:12px">Словарь дня — все 7 слов с транслитерацией</div>
+      <div class="words-bank">
+        <div class="word-chip">«Здравствуйте!»<span>[Zdravstvuyte!]</span></div>
+        <div class="word-chip">«Удача»<span>[Udacha]</span></div>
+        <div class="word-chip">«Красиво!»<span>[Krasivo!]</span></div>
+        <div class="word-chip">«Вкусно!»<span>[Vkusno!]</span></div>
+        <div class="word-chip">«Гость»<span>[Gost']</span></div>
+        <div class="word-chip">«Красота / Вид»<span>[Vid]</span></div>
+        <div class="word-chip">«До свидания!»<span>[Do svidaniya!]</span></div>
+      </div>
+      <button class="btn-primary" id="restartBtn" type="button">↺ Начать сначала</button>
+      <div class="finish-author">Пунтусов Дмитрий · Группа 25ГМУ-СКР11.2 · Москва — культурный центр России</div>
+    </div>
+  </section>
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр фотографии">
+  <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Закрыть">×</button>
+  <img id="lightboxImg" src="" alt="">
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+'use strict';
+
+const STOPS=[
+{id:'stop-1',num:'01',era:'XIX век · Старт маршрута',eraClass:'era-xix',title:'Александровский сад',metro:'Охотный Ряд / Александровский сад',address:'Манежная ул., Александровский сад, Москва',lat:55.7524,lng:37.6138,zoom:17.5,word:'«Здравствуйте!»',translit:'[Zdravstvuyte!]',photo:'images/alexsad.webp',svgArt:buildMoscowSvg('garden'),photoCaption:'Александровский сад у западной стены Кремля',history:'Создан в 1819–1823 годах архитектором Осипом Бове прямо над заключённой в подземный коллектор рекой Неглинной вдоль западной стены Московского Кремля.',facts:['Состоит из трёх частей: Верхнего, Среднего и Нижнего садов.','Смена почётного караула у Вечного огня проходит каждый час с 8:00 до 20:00.','Грот «Руины» сложен из обломков зданий, разрушенных в 1812 году.'],see:'Могила Неизвестного Солдата, Вечный огонь, торжественная смена караула и Кутафья башня.',studentValue:'Идеальное начало знакомства с Москвой: вы видите важные символы российской истории, городские традиции и делаете первые кадры без покупки билетов.',tip:'Приходите за 5 минут до ровного часа (например, в 10:55), чтобы занять удобное место у смены караула.'},
+{id:'stop-2',num:'02',era:'Городская традиция · 1995',eraClass:'era-xx',title:'Нулевой километр',metro:'Охотный Ряд / Театральная',address:'проезд Воскресенские Ворота, Москва',lat:55.7558,lng:37.6176,zoom:18.2,word:'«Удача»',translit:'[Udacha]',photo:'images/zero.jpg',svgArt:buildMoscowSvg('zero'),photoCaption:'Бронзовый знак «Нулевой километр» у Воскресенских ворот',history:'Памятный знак «Нулевой километр автодорог РФ» установлен в 1995 году перед Воскресенскими воротами — это символическая точка отсчёта российских дорог.',facts:['Скульптор композиции — Александр Рукавишников.','На бронзовой плите изображены стороны света и символы фауны разных регионов России.','Официальные расстояния считают от здания Центрального телеграфа неподалёку.'],see:'Бронзовый знак в центре брусчатки, Воскресенские ворота и Иверская часовня.',studentValue:'Простое и весёлое интерактивное действие: популярно у туристов и студентов, дарит яркое впечатление без единого рубля за вход.',tip:'Встаньте в центр знака, загадайте желание и бросьте монетку через левое плечо — по традиции это приносит удачу.'},
+{id:'stop-3',num:'03',era:'XV–XVI века · Сердце страны',eraClass:'era-xvi',title:'Красная площадь',metro:'Площадь Революции / Охотный Ряд',address:'Красная площадь, Москва',lat:55.7539,lng:37.6208,zoom:17.3,word:'«Красиво!»',translit:'[Krasivo!]',photo:'images/redsquare.webp',svgArt:buildMoscowSvg('redsquare'),photoCaption:'Панорама Красной площади и собор Василия Блаженного',history:'Сформировалась в конце XV века как главный торг. В XVII веке получила название «Красная» — в старом русском языке это слово означало «красивая».',facts:['С 1990 года площадь вместе с Кремлём входит в список Всемирного наследия ЮНЕСКО.','Длина площади — 330 м, ширина — около 70 м.','Собор Василия Блаженного объединяет 11 храмов на одном фундаменте.'],see:'Собор Василия Блаженного, Кремль и Спасская башня с курантами, Государственный исторический музей.',studentValue:'Самый узнаваемый символ России: в одной точке сходятся сразу несколько главных архитектурных памятников исторического центра.',tip:'Лучший широкий кадр получается ближе к Историческому музею: в объектив одновременно попадут собор, Кремль и ГУМ.'},
+{id:'stop-4',num:'04',era:'1893 год · Торговая культура и обед',eraClass:'era-xix',title:'ГУМ и обед',metro:'Площадь Революции / Театральная',address:'Красная площадь, 3, Москва',lat:55.7547,lng:37.6215,zoom:17.8,word:'«Вкусно!»',translit:'[Vkusno!]',photo:'images/gum.png',svgArt:buildMoscowSvg('gum'),photoCaption:'Стеклянные своды и галереи пассажа ГУМа',history:'Верхние торговые ряды построены в 1889–1893 годах архитектором Александром Померанцевым, а лёгкие стеклянные перекрытия спроектировал инженер Владимир Шухов.',facts:['Стеклянная крыша состоит примерно из 20 000 стёкол.','Внутри три линии-галереи, соединённые изящными мостиками.','Не весь ГУМ дешёвый: рядом с люксовыми ресторанами работают и доступные кафе.'],see:'Стеклянные своды Шухова, центральный фонтан, переходные мостики и 3-й этаж.',studentValue:'Отдых, общение и еда под разный бюджет: «Столовая №57» (~500–700 ₽ за обед), демократичные кафе и кофе с фирменным мороженым, а также рестораны более высокого класса.',tip:'Загляните на 3-й этаж в «Столовую №57» и сделайте симметричное фото линий прямо с переходного мостика.'},
+{id:'stop-5',num:'05',era:'XVI век · Доп. остановка',eraClass:'era-xvi',title:'Старый Английский двор',metro:'Китай-город',address:'ул. Варварка, 4А, Москва',lat:55.7525,lng:37.6274,zoom:18.0,word:'«Гость»',translit:"[Gost']",photo:'images/englishcourt.jpg',svgArt:buildMoscowSvg('englishcourt'),photoCaption:'Белокаменные палаты XVI века на улице Варварке',history:'Одни из старейших гражданских палат Москвы. В 1556 году Иван Грозный передал их английским купцам Московской компании для торговли и дипломатии.',facts:['Одно из первых официальных представительств иностранного государства в Москве.','Здесь пересекались торговые и дипломатические связи России и Англии XVI века.','Здание бережно отреставрировано в 1970-е годы; осмотр снаружи бесплатный.'],see:'Белокаменные стены, высокое крыльцо и узкие окна-бойницы XVI века на фоне современной Москвы.',studentValue:'Показывает, что Москва веками была открыта для международных контактов и культурного обмена между странами.',tip:'Сравните в одном кадре древние стены палат и стеклянные павильоны парка «Зарядье» прямо через дорогу.'},
+{id:'stop-6',num:'06',era:'2017 год · XXI век',eraClass:'era-xxi',title:'Парк «Зарядье» и Парящий мост',metro:'Китай-город',address:'ул. Варварка, 6, стр. 1, Москва',lat:55.74945,lng:37.62945,zoom:17.8,word:'«Красота / Вид»',translit:'[Vid]',photo:'images/zaryadye.jpg',svgArt:buildMoscowSvg('zaryadye'),photoCaption:'Парящий мост над Москвой-рекой в парке «Зарядье»',history:'Открыт в 2017 году на месте бывшей гостиницы «Россия». Парк объединил современную архитектуру и живую природу прямо у стен Кремля.',facts:['4 природные зоны России: лес, степь, заливные луга и северный ландшафт.','Парящий мост — 70-метровая консоль над водой без единой опоры.','Стеклянная «кора» над амфитеатром защищает от дождя и создаёт микроклимат.'],see:'Парящий мост, панорама Кремля и Москвы-реки, амфитеатр и природные тропы.',studentValue:'Знакомство с современной Москвой, отдых после исторического центра и наглядный пример сочетания наследия и XXI века.',tip:'Дойдите до самого края моста ближе к закату — это один из лучших бесплатных видов в городе.'},
+{id:'stop-7',num:'07',era:'Финиш · Старый город',eraClass:'era-xx',title:'Район метро «Китай-город»',metro:'Китай-город (оранжевая / фиолетовая ветки)',address:'м. «Китай-город», Москва',lat:55.7550,lng:37.6350,zoom:16.5,word:'«До свидания!»',translit:'[Do svidaniya!]',photo:'images/kitaygorod.jpg',svgArt:buildMoscowSvg('kitaygorod'),photoCaption:'Исторические улицы и переулки Китай-города',history:'Один из древнейших районов Москвы, когда-то окружённый крепостной стеной. Название, по основной версии, происходит от слова «кита» — связка жердей для укреплений.',facts:['Крупный пересадочный узел: легко уехать в любую точку города.','На Маросейке, Покровке и Солянке — десятки уютных кофеен.','Уникальное сочетание палат, храмов и доходных домов XIX–XX веков.'],see:'Старые улочки, тихие переулки, храмы и вечернюю атмосферу живого центра.',studentValue:'Удобный финиш: отсюда легко продолжить самостоятельную прогулку к Чистым прудам или спокойно вернуться домой на метро.',tip:'Сверните на 5 минут в сторону Маросейки или Солянки — там отличные нетуристические кадры старой Москвы.'}
+];
+
+function buildMoscowSvg(theme){
+const s={
+garden:`<rect width="960" height="540" fill="#f7f3ee"/><rect y="365" width="960" height="175" fill="#44403c"/><path d="M0 365 Q240 330 480 365 T960 365 L960 390 L0 390 Z" fill="#6f9f6b"/><rect x="60" y="210" width="840" height="155" fill="#b22222"/><g fill="#7c1717">${Array.from({length:14},(_,i)=>`<rect x="${90+i*58}" y="232" width="24" height="52" rx="12"/>`).join('')}</g><circle cx="480" cy="395" r="34" fill="#dc143c" opacity="0.25"/><path d="M480 355 C495 375 502 392 480 415 C458 392 465 375 480 355 Z" fill="#dc143c"/><text x="480" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="38" fill="#7c1717" font-weight="700">Александровский сад</text>`,
+zero:`<rect width="960" height="540" fill="#f7f3ee"/><polygon points="0,540 960,540 690,275 270,275" fill="#44403c"/><rect x="250" y="155" width="460" height="125" fill="#b22222"/><path d="M320 280 V200 A60 60 0 0 1 440 200 V280 Z" fill="#1c1917"/><path d="M520 280 V200 A60 60 0 0 1 640 200 V280 Z" fill="#1c1917"/><circle cx="480" cy="415" r="88" fill="#7c1717" stroke="#f7f3ee" stroke-width="8"/><text x="480" y="428" text-anchor="middle" font-family="Georgia,serif" font-size="44" fill="#f7f3ee" font-weight="700">0 км</text>`,
+redsquare:`<rect width="960" height="540" fill="#f7f3ee"/><rect y="395" width="960" height="145" fill="#44403c"/><rect x="110" y="190" width="160" height="205" fill="#b22222"/><polygon points="100,190 190,115 280,190" fill="#7c1717"/><rect x="610" y="255" width="220" height="140" fill="#f7f3ee" stroke="#b22222" stroke-width="4"/><path d="M645 255 C645 190 715 190 715 255 Z" fill="#dc143c"/><path d="M725 255 C725 170 805 170 805 255 Z" fill="#b22222"/>`,
+gum:`<rect width="960" height="540" fill="#f7f3ee"/><path d="M0 165 Q480 45 960 165 L960 540 L0 540 Z" fill="#fffdf9"/><path d="M60 160 Q480 65 900 160" fill="none" stroke="#b22222" stroke-width="6"/><g fill="none" stroke="#7c1717" stroke-width="4">${Array.from({length:7},(_,i)=>`<path d="M${95+i*122} 540 V315 A46 46 0 0 1 ${187+i*122} 315 V540"/>`).join('')}</g>`,
+englishcourt:`<rect width="960" height="540" fill="#f7f3ee"/><rect y="390" width="960" height="150" fill="#44403c"/><rect x="210" y="185" width="540" height="205" fill="#fffdf9" stroke="#b22222" stroke-width="5"/><polygon points="195,185 480,105 765,185" fill="#b22222"/>`,
+zaryadye:`<rect width="960" height="540" fill="#f7f3ee"/><rect y="370" width="960" height="170" fill="#1c1917"/><path d="M0 370 Q280 280 540 370 L540 410 L0 410 Z" fill="#6f9f6b"/><path d="M120 330 Q540 305 940 250 L940 278 Q540 335 120 356 Z" fill="#f7f3ee" stroke="#b22222" stroke-width="4"/>`,
+kitaygorod:`<rect width="960" height="540" fill="#f7f3ee"/><polygon points="0,540 960,540 620,280 340,280" fill="#44403c"/><rect x="90" y="160" width="210" height="220" fill="#fffdf9" stroke="#b22222" stroke-width="4"/><rect x="340" y="190" width="250" height="190" fill="#ffcccb" stroke="#7c1717" stroke-width="4"/><rect x="630" y="145" width="230" height="235" fill="#fffdf9" stroke="#b22222" stroke-width="4"/>`
+};
+return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">${s[theme]||s.redsquare}</svg>`);
+}
+
+const stopsContainer=document.getElementById('stopsContainer');
+const sideNav=document.getElementById('sideNav');
+const drawerList=document.getElementById('drawerList');
+
+STOPS.forEach((stop,idx)=>{
+const nextStop=STOPS[idx+1];
+const nextLabel=nextStop?`${nextStop.num} · ${nextStop.title}`:'Финиш и словарь дня';
+const section=document.createElement('section');
+section.className='scene location';section.id=stop.id;section.dataset.kind='place';section.dataset.index=String(idx);section.dataset.next=nextLabel;
+section.innerHTML=`
+<article class="place-card ${stop.eraClass}">
+  <div class="card-header">
+    <span class="card-tag">Остановка ${stop.num} / 07</span>
+    <button class="card-word" type="button" onclick="this.classList.toggle('is-open')">${stop.word} <em>${stop.translit}</em></button>
+  </div>
+  <div class="era-chip"><i></i>${stop.era}</div>
+  <h2>${stop.title}</h2>
+  <div class="metro-row"><span class="metro-icon">М</span>${stop.metro}</div>
+  <div class="address-row"><span class="address-icon">А</span><span>${stop.address}</span></div>
+  <div class="photo-frame" data-svg="${stop.svgArt}" data-remote="${stop.photo}" data-mode="remote" data-caption="${stop.photoCaption}">
+    <img src="${stop.photo}" alt="${stop.title}" onerror="this.src='${stop.svgArt}'">
+    <button class="photo-mode-btn" type="button">Иллюстрация</button>
+    <span class="photo-zoom-hint">⤢ Увеличить</span>
+    <div class="photo-caption">${stop.photoCaption}</div>
+  </div>
+  <p class="card-history">${stop.history}</p>
+  <div class="card-grid">
+    <div class="info-box full"><div class="info-title">Интересные факты</div><ul class="facts-list">${stop.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>
+    <div class="info-box"><div class="info-title">Что увидеть</div><p>${stop.see}</p></div>
+    <div class="info-box"><div class="info-title">Зачем это студенту</div><p>${stop.studentValue}</p></div>
+  </div>
+  <div class="tip-box"><strong>Совет / фото:</strong> ${stop.tip}</div>
+</article>`;
+stopsContainer.appendChild(section);
+
+const dot=document.createElement('button');dot.className='side-dot';dot.type='button';dot.setAttribute('aria-label',`${stop.num} ${stop.title}`);dot.innerHTML=`<span class="side-dot-label">${stop.num} · ${stop.title}</span>`;dot.addEventListener('click',()=>goToScene(idx+2));sideNav.appendChild(dot);
+
+const drawerItem=document.createElement('button');drawerItem.className='drawer-item';drawerItem.type='button';drawerItem.innerHTML=`<span class="drawer-num">${idx+1}</span><span>${stop.title}</span>`;drawerItem.addEventListener('click',()=>{routeDrawer.classList.remove('is-open');goToScene(idx+2)});drawerList.appendChild(drawerItem);
+});
+
+const routeToggleBtn=document.getElementById('routeToggleBtn');
+const routeDrawer=document.getElementById('routeDrawer');
+routeToggleBtn.addEventListener('click',()=>routeDrawer.classList.toggle('is-open'));
+document.addEventListener('click',e=>{if(!routeDrawer.contains(e.target)&&!routeToggleBtn.contains(e.target))routeDrawer.classList.remove('is-open')});
+
+const lightbox=document.getElementById('lightbox');
+const lightboxImg=document.getElementById('lightboxImg');
+const lightboxCaption=document.getElementById('lightboxCaption');
+const lightboxClose=document.getElementById('lightboxClose');
+
+stopsContainer.addEventListener('click',e=>{
+const modeBtn=e.target.closest('.photo-mode-btn');
+if(modeBtn){e.stopPropagation();const frame=modeBtn.closest('.photo-frame');const img=frame.querySelector('img');if(!frame||!img)return;
+if(frame.dataset.mode==='remote'){frame.dataset.mode='svg';modeBtn.textContent='Фото';img.src=frame.dataset.svg}
+else{frame.dataset.mode='remote';modeBtn.textContent='Иллюстрация';img.onerror=()=>{frame.dataset.mode='svg';modeBtn.textContent='Фото';img.src=frame.dataset.svg};img.src=frame.dataset.remote}return}
+const frame=e.target.closest('.photo-frame');if(!frame)return;const img=frame.querySelector('img');lightboxImg.src=img?img.currentSrc||frame.dataset.svg:frame.dataset.svg;lightboxCaption.textContent=frame.dataset.caption||'';lightbox.classList.add('is-open');
+});
+function closeLightbox(){lightbox.classList.remove('is-open')}
+lightboxClose.addEventListener('click',closeLightbox);
+lightbox.addEventListener('click',e=>{if(e.target===lightbox)closeLightbox()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox()});
+
+const mapEl=document.getElementById('map');
+const statusDot=document.getElementById('statusDot');
+const statusText=document.getElementById('statusText');
+let map=null;
+
+if(window.L){
+map=L.map('map',{zoomControl:false,scrollWheelZoom:false,dragging:true,doubleClickZoom:false,keyboard:false,boxZoom:false,attributionControl:false}).setView([55.7532,37.6240],12.8);
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:''}).addTo(map);
+let tileLoaded=false;
+satellite.on('tileload',()=>{if(!tileLoaded){tileLoaded=true;statusDot.classList.add('is-ready');statusText.textContent='Спутниковая карта · Москва'}});
+satellite.on('tileerror',()=>{if(!tileLoaded){statusDot.classList.add('is-error');statusText.textContent='Нет соединения с картой'}});
+L.polyline(STOPS.map(s=>[s.lat,s.lng]),{color:'#dc143c',weight:3.5,opacity:.9,className:'route-animated'}).addTo(map);
+STOPS.forEach((stop,idx)=>{
+const icon=L.divIcon({className:'',html:`<div class="marker-wrap" data-marker="${idx}"><div class="marker-pulse"></div><div class="marker-badge">${idx+1}</div></div>`,iconSize:[40,40],iconAnchor:[20,20]});
+const marker=L.marker([stop.lat,stop.lng],{icon}).addTo(map);
+marker.bindTooltip(`${stop.num}. ${stop.title}`,{direction:'top',offset:[0,-16],className:'custom-tooltip'});
+marker.on('click',()=>goToScene(idx+2));
+});
+}else{statusDot.classList.add('is-error');statusText.textContent='Карта не загрузилась'}
+
+const scenes=[...document.querySelectorAll('.scene')];
+const hudCounter=document.getElementById('hudCounter');
+const hudNext=document.getElementById('hudNext');
+const bnavIndicator=document.getElementById('bnavIndicator');
+const prevBtn=document.getElementById('prevBtn');
+const nextBtn=document.getElementById('nextBtn');
+const sideDots=[...document.querySelectorAll('.side-dot')];
+const drawerItems=[...document.querySelectorAll('.drawer-item')];
+let activeSceneIndex=0,flySequence=0;
+
+function goToScene(index){const clamped=Math.max(0,Math.min(scenes.length-1,index));scenes[clamped].scrollIntoView({behavior:'smooth',block:'center'})}
+document.getElementById('startBtn').addEventListener('click',()=>goToScene(1));
+document.getElementById('restartBtn').addEventListener('click',()=>goToScene(0));
+prevBtn.addEventListener('click',()=>goToScene(activeSceneIndex-1));
+nextBtn.addEventListener('click',()=>goToScene(activeSceneIndex+1));
+
+function setActiveMarker(stopIdx){document.querySelectorAll('.marker-wrap').forEach((el,i)=>el.classList.toggle('is-active',i===stopIdx));sideDots.forEach((d,i)=>d.classList.toggle('is-active',i===stopIdx));drawerItems.forEach((d,i)=>d.classList.toggle('is-active',i===stopIdx))}
+
+function activateScene(scene,index){
+if(index===activeSceneIndex&&scene.dataset.activated==='1')return;
+activeSceneIndex=index;scene.dataset.activated='1';flySequence++;const seq=flySequence;
+scenes.forEach(s=>{s.classList.remove('revealed');s.classList.remove('is-visible')});
+prevBtn.disabled=index<=0;nextBtn.disabled=index>=scenes.length-1;
+const kind=scene.dataset.kind;hudNext.textContent=`Далее: ${scene.dataset.next||''}`;
+if(kind==='cover'){hudCounter.textContent='СТАРТ';bnavIndicator.textContent='СТАРТ';setActiveMarker(-1);if(map)map.flyTo([55.7532,37.6240],12.8,{duration:1.4});return}
+if(kind==='overview'){hudCounter.textContent='ОБЗОР';bnavIndicator.textContent='ОБЗОР';setActiveMarker(-1);scene.classList.add('is-visible');if(map)map.flyTo([55.7532,37.6240],14.2,{duration:1.8});return}
+if(kind==='finish'){hudCounter.textContent='ФИНИШ';bnavIndicator.textContent='07 / 07';setActiveMarker(6);if(map)map.flyTo([55.7532,37.6245],13.8,{duration:2});return}
+const stopIdx=Number(scene.dataset.index);const stop=STOPS[stopIdx];
+hudCounter.textContent=`${stop.num} / 07`;bnavIndicator.textContent=`${stop.num} / 07`;setActiveMarker(stopIdx);
+if(!map){scene.classList.add('revealed');return}
+mapEl.classList.add('is-flying');
+map.flyTo([55.7532,37.6240],13.2,{duration:1,easeLinearity:.25});
+setTimeout(()=>{if(seq!==flySequence)return;const lngOffset=window.innerWidth>768?0.0022:0;map.flyTo([stop.lat,stop.lng+lngOffset],stop.zoom,{duration:1.8,easeLinearity:.2});setTimeout(()=>{if(seq!==flySequence)return;mapEl.classList.remove('is-flying');scene.classList.add('revealed')},1400)},800);
+}
+
+const observer=new IntersectionObserver(entries=>{
+const best=entries.filter(e=>e.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
+if(best){const idx=scenes.indexOf(best.target);if(idx!==-1)activateScene(best.target,idx)}
+},{threshold:[.35,.55,.75]});
+scenes.forEach(s=>observer.observe(s));
+
+const progressBar=document.getElementById('progressBar');
+function updateProgress(){const max=document.documentElement.scrollHeight-window.innerHeight;const pct=max>0?Math.min(100,Math.max(0,(window.scrollY/max)*100)):0;progressBar.style.width=`${pct}%`}
+window.addEventListener('scroll',updateProgress,{passive:true});updateProgress();
+
+const canvas=document.getElementById('particles');
+const ctx=canvas.getContext('2d');
+let W,H,particles=[];
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight}
+resize();window.addEventListener('resize',resize);
+for(let i=0;i<40;i++)particles.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.4,sx:(Math.random()-.5)*.2,sy:(Math.random()-.5)*.2,a:Math.random()*.25+.08});
+function tick(){ctx.clearRect(0,0,W,H);for(const p of particles){p.x+=p.sx;p.y+=p.sy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(220,20,60,${p.a})`;ctx.fill()}requestAnimationFrame(tick)}
+tick();
+
+const fsBtn=document.getElementById('fsBtn');
+if(fsBtn){fsBtn.addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()})}
+
+let audioCtx=null;
+function beep(freq=620,dur=.06){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.frequency.value=freq;o.type='sine';g.gain.value=.025;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);o.stop(audioCtx.currentTime+dur)}catch(e){}}
+document.addEventListener('click',e=>{if(e.target.closest('button, .marker-wrap, .drawer-item, .side-dot'))beep()});
+
+const eraBtn=document.getElementById('eraBtn');
+const eras=['','era-theme-xvi','era-theme-xix','era-theme-xx','era-theme-xxi'];
+const eraLabels=['Эпоха','XVI век','XIX век','XX век','XXI век'];
+const eraHud=['ВСЕ ЭПОХИ','XVI ВЕК','XIX ВЕК','XX ВЕК','XXI ВЕК'];
+const eraColors=['#dc143c','#e06848','#dc143c','#ff6347','#ffcccb'];
+let eraIdx=0;
+const hudEra=document.getElementById('hudEra');
+if(eraBtn){eraBtn.addEventListener('click',()=>{
+document.body.classList.remove(...eras);
+eraIdx=(eraIdx+1)%eras.length;
+if(eras[eraIdx])document.body.classList.add(eras[eraIdx]);
+eraBtn.textContent=eraLabels[eraIdx];
+if(hudEra)hudEra.textContent=eraHud[eraIdx];
+document.documentElement.style.setProperty('--red-accent',eraColors[eraIdx]);
+document.documentElement.style.setProperty('--red',eraColors[eraIdx]);
+beep(700+eraIdx*60);
+})}
+
+let questWords=new Set();
+const questCounter=document.getElementById('questCounter');
+document.addEventListener('click',e=>{
+const w=e.target.closest('.card-word');
+if(w&&questCounter){const key=w.textContent.trim();if(!questWords.has(key)){questWords.add(key);questCounter.textContent=`Слова: ${questWords.size}/7`;if(questWords.size===7){questCounter.textContent='Квест пройден! 🎉';for(let i=0;i<50;i++){const p=document.createElement('div');p.className='confetti-piece';p.style.left=Math.random()*100+'vw';p.style.background=['#dc143c','#b22222','#7c1717','#ff6347','#ffcccb'][i%5];p.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(p);setTimeout(()=>p.remove(),3200)}}}}
+});
+
+let secret='';
+document.addEventListener('keydown',e=>{
+secret=(secret+e.key.toLowerCase()).slice(-6);
+if(secret==='moscow'){
+document.body.classList.add('era-theme-xxi');
+const toast=document.createElement('div');
+toast.textContent='✨ Секретный режим Москвы активирован';
+toast.style.cssText='position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:300;padding:12px 24px;border-radius:999px;background:#b22222;color:#fff;font-weight:800;font-size:13px;box-shadow:0 10px 30px rgba(28,25,23,.25);';
+document.body.appendChild(toast);
+setTimeout(()=>toast.remove(),3500);
+beep(880);
+}
+});
+
+document.querySelectorAll('.place-card').forEach(card=>{
+card.addEventListener('mousemove',e=>{const r=card.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5;const y=(e.clientY-r.top)/r.height-.5;card.style.transform=`translateY(-50%) rotateX(${-y*4}deg) rotateY(${x*4}deg) scale(1)`});
+card.addEventListener('mouseleave',()=>{card.style.transform=''});
+});
+
+let walkStart=null;
+const walkTimer=document.getElementById('walkTimer');
+const startBtn=document.getElementById('startBtn');
+if(startBtn){startBtn.addEventListener('click',()=>{if(!walkStart)walkStart=Date.now()})}
+setInterval(()=>{if(!walkStart||!walkTimer)return;const s=Math.floor((Date.now()-walkStart)/1000);walkTimer.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+
+if(window.L&&typeof map!=='undefined'&&map){
+STOPS.forEach(s=>{L.circle([s.lat,s.lng],{radius:140,color:'transparent',fillColor:'#b22222',fillOpacity:.05}).addTo(map)});
+}
+})();
+</script>
+</body>
+</html>
